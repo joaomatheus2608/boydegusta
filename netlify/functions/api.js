@@ -654,6 +654,10 @@ exports.handler = async function(event) {
           ? items.reduce((sum, item) => sum + (isBlackPromoItem(item) ? (Number(item.quantity) || 1) : 0), 0)
           : 0;
 
+        if (promoQtyInOrder === 0) {
+          return respond(400, { error: 'Hoje as bebidas só podem ser pedidas junto com o combo BLACK DO BOY COMBO 4 BURGUER!' });
+        }
+
         if (promoQtyInOrder > 0) {
           if (Date.now() < getBlackPromoStartTs()) {
             return respond(400, { error: 'A promoção Black do Boy começa hoje às 18:00! Aguarde o cronômetro zerar para pedir.' });

@@ -957,6 +957,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             alert(`Você já atingiu o limite máximo de ${maxPerPerson} combos da promoção no seu carrinho!`);
             return;
           }
+        } else if (isBlackPromoActiveForCurrentStore() && getBlackPromoQtyInCart() === 0) {
+          alert('Hoje você só pode pedir bebidas junto com a promoção! Adicione primeiro o combo BLACK DO BOY COMBO 4 BURGUER ao carrinho.');
+          return;
         }
         if (product.is_available !== false) {
           openProductModal(product);
@@ -1368,8 +1371,17 @@ document.addEventListener('DOMContentLoaded', async () => {
           `;
         });
 
+        const hasOnlyBeverageInBlackPromo = isBlackPromoActiveForCurrentStore() && window.cart.items.length > 0 && getBlackPromoQtyInCart() === 0;
+        if (hasOnlyBeverageInBlackPromo) {
+          itemsHtml += `
+            <div style="background:rgba(239,68,68,0.15); border:1px solid #ef4444; color:#fca5a5; padding:10px 12px; border-radius:10px; font-size:0.82rem; font-weight:700; margin-top:8px;">
+              ⚠️ Hoje não é possível pedir bebidas sozinhas. Adicione o combo <strong>BLACK DO BOY COMBO 4 BURGUER</strong> para finalizar seu pedido!
+            </div>
+          `;
+        }
+
         dom.cartDrawerItems.innerHTML = itemsHtml;
-        dom.btnGoCheckout.disabled = !isMinMet || !state.isStoreOpen;
+        dom.btnGoCheckout.disabled = !isMinMet || !state.isStoreOpen || hasOnlyBeverageInBlackPromo;
 
         // Botões de quantidade e exclusão
         dom.cartDrawerItems.querySelectorAll('.btn-cart-plus').forEach(btn => {
@@ -1915,6 +1927,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             alert(`Restam apenas ${remaining} combo(s) disponível(is) na promoção!`);
             return;
           }
+        } else if (isBlackPromoActiveForCurrentStore() && getBlackPromoQtyInCart() === 0) {
+          alert('Hoje você só pode pedir bebidas junto com a promoção! Adicione primeiro o combo BLACK DO BOY COMBO 4 BURGUER.');
+          return;
         }
 
         const effectivePrice = getProductEffectivePrice(state.currentModalProduct);
