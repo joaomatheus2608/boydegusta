@@ -836,7 +836,33 @@ document.addEventListener('DOMContentLoaded', async () => {
     dom.posOrderModal.style.display = 'flex';
   }
 
+  function isBlackPromoAdminActive() {
+    return Boolean(window.BLACK_PROMO_CONFIG?.enabled && getCurrentStoreId() === 'lote92');
+  }
+
+  function getBlackPromoAdminProduct() {
+    const cfg = window.BLACK_PROMO_CONFIG;
+    return {
+      id: cfg.productId,
+      category_id: cfg.categoryId,
+      name: cfg.productName,
+      description: cfg.productDescription,
+      price: cfg.price,
+      image_url: cfg.imageUrl,
+      is_promo: true,
+      is_active: true,
+      is_available: true,
+      burger_type: 'none',
+      is_black_promo: true
+    };
+  }
+
   function renderPosCategories() {
+    if (isBlackPromoAdminActive()) {
+      dom.posCategoryFilters.innerHTML = `<button type="button" class="pos-cat-chip active" data-cat="all">🔥 Black do Boy (Somente Promoção)</button>`;
+      return;
+    }
+
     let html = `<button type="button" class="pos-cat-chip ${adminState.posActiveCategory === 'all' ? 'active' : ''}" data-cat="all">Todas as Opções</button>`;
     
     if (adminState.promotions && adminState.promotions.length > 0) {
@@ -884,34 +910,38 @@ document.addEventListener('DOMContentLoaded', async () => {
     const query = (adminState.posSearch || '').toLowerCase().trim();
     let items = [];
 
-    if (adminState.posActiveCategory === 'all' || adminState.posActiveCategory === 'promos') {
-      (adminState.promotions || []).forEach(promo => {
-        if (promo.is_active !== false) {
-          const effPrice = getProductEffectivePrice(promo);
-          items.push({
-            id: promo.id,
-            name: promo.name,
-            description: promo.description || 'Combo Promocional',
-            price: effPrice,
-            is_promo: true,
-            required_quantity: promo.required_quantity || 3,
-            allowed_items: promo.allowed_items || []
-          });
+    if (isBlackPromoAdminActive()) {
+      items = [getBlackPromoAdminProduct()];
+    } else {
+      if (adminState.posActiveCategory === 'all' || adminState.posActiveCategory === 'promos') {
+        (adminState.promotions || []).forEach(promo => {
+          if (promo.is_active !== false) {
+            const effPrice = getProductEffectivePrice(promo);
+            items.push({
+              id: promo.id,
+              name: promo.name,
+              description: promo.description || 'Combo Promocional',
+              price: effPrice,
+              is_promo: true,
+              required_quantity: promo.required_quantity || 3,
+              allowed_items: promo.allowed_items || []
+            });
+          }
+        });
+      }
+
+      (adminState.products || []).forEach(prod => {
+        if (prod.is_active !== false && prod.is_available !== false) {
+          if (adminState.posActiveCategory === 'all' || adminState.posActiveCategory === prod.category_id) {
+            const effPrice = getProductEffectivePrice(prod);
+            items.push({
+              ...prod,
+              price: effPrice
+            });
+          }
         }
       });
     }
-
-    (adminState.products || []).forEach(prod => {
-      if (prod.is_active !== false && prod.is_available !== false) {
-        if (adminState.posActiveCategory === 'all' || adminState.posActiveCategory === prod.category_id) {
-          const effPrice = getProductEffectivePrice(prod);
-          items.push({
-            ...prod,
-            price: effPrice
-          });
-        }
-      }
-    });
 
     if (query) {
       items = items.filter(i => (i.name || '').toLowerCase().includes(query) || (i.description || '').toLowerCase().includes(query));
@@ -948,7 +978,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     dom.posProductsCatalogGrid.querySelectorAll('.pos-prod-card').forEach(card => {
       card.addEventListener('click', () => {
         const itemId = card.getAttribute('data-item-id');
-        let foundItem = (adminState.products || []).find(p => p.id === itemId) || (adminState.promotions || []).find(p => p.id === itemId);
+        let foundItem = (isBlackPromoAdminActive() && itemId === window.BLACK_PROMO_CONFIG?.productId)
+          ? getBlackPromoAdminProduct()
+          : ((adminState.products || []).find(p => p.id === itemId) || (adminState.promotions || []).find(p => p.id === itemId));
 
         if (foundItem) {
           openPosItemCustomModal(foundItem);
@@ -1300,7 +1332,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       return isBurguerItem;
     });
 
-    if (!isCombo && activeOptionals.length > 0) {
+    if (!isCombo && !isBlackPromoAdminActive() && activeOptionals.length > 0) {
       dom.posCustomOptionalsSection.style.display = 'block';
       activeOptionals.forEach(opt => {
         const optPrice = Number(opt.price) || 0;
