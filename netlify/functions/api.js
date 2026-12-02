@@ -11,7 +11,7 @@ const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 const BLACK_PROMO = {
   enabled: true,
   eventDate: '2026-12-02', // YYYY-MM-DD (horário de Brasília -03:00)
-  startHour: 18,
+  startHour: 16,
   startMinute: 0,
   storeId: 'lote92',
   productId: 'prod-black-boy-4-burguer',
@@ -654,13 +654,18 @@ exports.handler = async function(event) {
           ? items.reduce((sum, item) => sum + (isBlackPromoItem(item) ? (Number(item.quantity) || 1) : 0), 0)
           : 0;
 
+        const hasNonPromoItem = Array.isArray(items) && items.some(item => !isBlackPromoItem(item));
+        if (hasNonPromoItem) {
+          return respond(400, { error: 'Hoje está disponível apenas o combo BLACK DO BOY COMBO 4 BURGUER (sem bebidas ou adicionais).' });
+        }
+
         if (promoQtyInOrder === 0) {
-          return respond(400, { error: 'Hoje as bebidas só podem ser pedidas junto com o combo BLACK DO BOY COMBO 4 BURGUER!' });
+          return respond(400, { error: 'Adicione o combo BLACK DO BOY COMBO 4 BURGUER para finalizar seu pedido!' });
         }
 
         if (promoQtyInOrder > 0) {
           if (Date.now() < getBlackPromoStartTs()) {
-            return respond(400, { error: 'A promoção Black do Boy começa hoje às 18:00! Aguarde o cronômetro zerar para pedir.' });
+            return respond(400, { error: 'A promoção Black do Boy começa hoje às 16:00! Aguarde o cronômetro zerar para pedir.' });
           }
 
           if (promoQtyInOrder > BLACK_PROMO.maxPerPerson) {

@@ -22,7 +22,7 @@ window.APP_CONFIG = APP_CONFIG;
 window.BLACK_PROMO_CONFIG = {
   enabled: true,
   eventDate: '2026-12-02', // Data no fuso America/Sao_Paulo (-03:00)
-  startHour: 18,
+  startHour: 16,
   startMinute: 0,
   storeId: 'lote92',
   closeOtherStore: true,
@@ -30,7 +30,7 @@ window.BLACK_PROMO_CONFIG = {
   categoryName: '🔥 Black do Boy',
   productId: 'prod-black-boy-4-burguer',
   productName: 'BLACK DO BOY COMBO 4 BURGUER',
-  productDescription: '🔥 Edição Especial Black do Boy! Combo com 4 hambúrgueres artesanais — sabores fixos: 2 de Cream Cheese + 2 de Cheddar. Você pode adicionar extras no combo! Limite de 4 combos por pessoa.',
+  productDescription: '🔥 Edição Especial Black do Boy! Combo com 4 hambúrgueres artesanais — sabores fixos: 2 de Cream Cheese + 2 de Cheddar. Aproveite por apenas R$ 25,00! (Máximo de 4 combos por pessoa • Estoque limitado a 500 combos).',
   price: 25.00,
   imageUrl: 'boylogo.jpg',
   maxPerPerson: 4,

@@ -60,7 +60,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!dayConfig.is_open) {
         isOpen = false;
       } else {
-        const [openH, openM] = (dayConfig.open_time || '18:00').split(':').map(Number);
+        const [openH, openM] = (window.BLACK_PROMO_CONFIG?.enabled ? '16:00' : (dayConfig.open_time || '18:00')).split(':').map(Number);
         const [closeH, closeM] = (dayConfig.close_time || '23:00').split(':').map(Number);
         const openMin = openH * 60 + (openM || 0);
         const closeMin = closeH * 60 + (closeM || 0);
@@ -68,11 +68,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     }
 
+    const openTimeLabel = window.BLACK_PROMO_CONFIG?.enabled ? '16:00' : '18:00';
     if (dom.welcomeStatusIndicator) {
       dom.welcomeStatusIndicator.className = `welcome-status-text ${isOpen ? 'is-open' : 'is-closed'}`;
       dom.welcomeStatusIndicator.innerHTML = `
         <span class="status-indicator-dot"></span>
-        <span>${isOpen ? '<i class="fi fi-sr-circle" style="color: #22c55e; font-size: 0.75em;"></i> Aberto agora • Fecha às 23:00' : '<i class="fi fi-sr-circle" style="color: #ef4444; font-size: 0.75em;"></i> Abre hoje, às 18:00'}</span>
+        <span>${isOpen ? '<i class="fi fi-sr-circle" style="color: #22c55e; font-size: 0.75em;"></i> Aberto agora • Fecha às 23:00' : `<i class="fi fi-sr-circle" style="color: #ef4444; font-size: 0.75em;"></i> Abre hoje, às ${openTimeLabel}`}</span>
       `;
     }
   }
@@ -87,7 +88,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (btnLote92) {
       const tag = btnLote92.querySelector('.store-select-tag');
       if (tag) {
-        tag.innerHTML = `<span style="color:#fbbf24; font-weight:800;">🔥 BLACK DO BOY HOJE: 4 Burguers R$ 25 (às 18h)</span>`;
+        tag.innerHTML = `<span style="color:#fbbf24; font-weight:800;">🔥 BLACK DO BOY HOJE: 4 Burguers R$ 25 (às 16h)</span>`;
       }
     }
     if (btnVilaRica && window.BLACK_PROMO_CONFIG.closeOtherStore) {
@@ -98,7 +99,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       btnVilaRica.addEventListener('click', (e) => {
         e.preventDefault();
-        alert('A unidade Vila Rica está fechada hoje! A promoção Black do Boy (4 Hambúrgueres por R$ 25,00) acontece exclusivamente na unidade Lote 92 a partir das 18:00.');
+        alert('A unidade Vila Rica está fechada hoje! A promoção Black do Boy (4 Hambúrgueres por R$ 25,00) acontece exclusivamente na unidade Lote 92 a partir das 16:00.');
       });
     }
   }

@@ -212,17 +212,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             state.blackPromoStats.enabled = true;
           }
 
-          // Mantém apenas categoria de Bebidas + categoria exclusiva da promoção
-          const isBeverageCategory = (cat) => {
-            const id = String(cat?.id || '').toLowerCase();
-            const slug = String(cat?.slug || '').toLowerCase();
-            const name = String(cat?.name || '').toLowerCase();
-            return id === 'cat-bebidas' || slug.includes('bebida') || name.includes('bebida');
-          };
-
-          const beverageCats = state.categories.filter(isBeverageCategory);
-          const beverageCatIds = new Set(beverageCats.map(c => c.id));
-
           const blackCategory = {
             id: bpCfg.categoryId,
             name: bpCfg.categoryName,
@@ -246,12 +235,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             is_black_promo: true
           };
 
-          const beverageProducts = state.products.filter(p =>
-            beverageCatIds.has(p.category_id) || String(p.category_id || '').toLowerCase() === 'cat-bebidas'
-          );
-
-          state.categories = [blackCategory, ...beverageCats];
-          state.products = [blackProduct, ...beverageProducts];
+          // Somente o combo da promoção (sem bebidas e sem adicionais)
+          state.categories = [blackCategory];
+          state.products = [blackProduct];
+          state.optionals = [];
           state.promotions = [];
         }
       }
@@ -275,7 +262,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           renderBlackPromoBanner();
           if (isLiveNow !== wasLiveBefore) {
             wasLiveBefore = isLiveNow;
+            checkStoreStatus();
             renderMenu();
+            updateCartUI();
           }
         }, 1000);
 
@@ -324,7 +313,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!dayConfig || !dayConfig.is_open) {
         state.isStoreOpen = false;
       } else {
-        const [openH, openM] = (dayConfig.open_time || '18:00').split(':').map(Number);
+        const defaultOpen = isBlackPromoActiveForCurrentStore() ? '16:00' : (dayConfig.open_time || '18:00');
+        const [openH, openM] = defaultOpen.split(':').map(Number);
         const [closeH, closeM] = (dayConfig.close_time || '23:00').split(':').map(Number);
         const openMin = openH * 60 + (openM || 0);
         const closeMin = closeH * 60 + (closeM || 0);
@@ -332,6 +322,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     }
 
+    const openLabel = isBlackPromoActiveForCurrentStore() ? '16:00' : '18:00';
     if (dom.storeStatusBadge) {
       dom.storeStatusBadge.className = `store-status-pill ${state.isStoreOpen ? 'status-open' : 'status-closed'}`;
       dom.storeStatusBadge.innerHTML = `
@@ -344,7 +335,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       dom.welcomeStatusIndicator.className = `welcome-status-text ${state.isStoreOpen ? 'is-open' : 'is-closed'}`;
       dom.welcomeStatusIndicator.innerHTML = `
         <span class="status-indicator-dot"></span>
-        <span>${state.isStoreOpen ? '<i class="fi fi-sr-circle" style="color: #22c55e; font-size: 0.75em;"></i> Aberto agora • Fecha às 23:00' : '<i class="fi fi-sr-circle" style="color: #ef4444; font-size: 0.75em;"></i> Abre hoje, às 18:00'}</span>
+        <span>${state.isStoreOpen ? '<i class="fi fi-sr-circle" style="color: #22c55e; font-size: 0.75em;"></i> Aberto agora • Fecha às 23:00' : `<i class="fi fi-sr-circle" style="color: #ef4444; font-size: 0.75em;"></i> Abre hoje, às ${openLabel}`}</span>
       `;
     }
 
@@ -357,7 +348,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="store-alert-text" style="display:flex; flex-direction:column; gap:8px;">
             <div>
               <strong>Unidade Vila Rica fechada hoje!</strong><br/>
-              Hoje acontece a promoção <strong>BLACK DO BOY (4 Hambúrgueres por R$ 25)</strong> exclusivamente na unidade <strong>Lote 92</strong> a partir das 18:00.
+              Hoje acontece a promoção <strong>BLACK DO BOY (4 Hambúrgueres por R$ 25)</strong> exclusivamente na unidade <strong>Lote 92</strong> a partir das 16:00.
             </div>
             <a href="cardapio.html?loja=lote92" style="display:inline-flex; align-items:center; justify-content:center; padding:8px 14px; border-radius:8px; background:#fbbf24; color:#0f172a; font-weight:800; text-decoration:none; width:fit-content;">
               🔥 Ir para Unidade Lote 92
@@ -370,7 +361,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="store-alert-icon"><i class="fi fi-sr-clock"></i></div>
           <div class="store-alert-text">
             <strong>Estamos fechados no momento.</strong>
-            ${escape(state.settings?.closed_message || 'Nosso horário de funcionamento é das 18:00 às 23:00.')}
+            ${escape(isBlackPromoActiveForCurrentStore() ? 'Hoje a promoção Black do Boy abre às 16:00!' : (state.settings?.closed_message || 'Nosso horário de funcionamento é das 18:00 às 23:00.'))}
           </div>
         `;
       } else {
@@ -454,7 +445,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       statusTopHtml = `
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:rgba(0,0,0,0.45); border:1px solid rgba(251,191,36,0.35); border-radius:12px; padding:10px 14px; margin-bottom:10px;">
           <div style="font-size:0.85rem; color:#fde68a; font-weight:700;">
-            ⏰ A promoção libera hoje às <strong>18:00</strong>! Faltam:
+            ⏰ A promoção libera hoje às <strong>16:00</strong>! Faltam:
           </div>
           <div style="font-family:'Outfit', monospace; font-size:1.35rem; font-weight:900; color:#fbbf24; letter-spacing:1.5px;">
             ${hrs}:${mins}:${secs}
@@ -478,7 +469,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               🔥 ${cfg.productName} — R$ 25,00
             </div>
             <div style="font-size:0.82rem; color:#e5e7eb; margin-top:2px;">
-              2 de Cream Cheese + 2 de Cheddar • Máx. <strong>4 combos</strong> por pessoa • Adicionais e bebidas liberados
+              2 de Cream Cheese + 2 de Cheddar • Máx. <strong>4 combos</strong> por pessoa • Somente este combo hoje
             </div>
           </div>
         </div>
@@ -638,6 +629,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function getFilteredOptionalsForProduct(product) {
     if (!product) return [];
+    if (isBlackPromoProduct(product) || isBlackPromoActiveForCurrentStore()) return [];
 
     const activeStore = window.BOYDEGUSTA_STORE_ID || (typeof window.getCurrentStoreId === 'function' ? window.getCurrentStoreId() : 'lote92');
     const productCategoryId = product.category_id || '';
@@ -894,7 +886,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           }
 
           const optimizedImgUrl = window.optimizeImageUrl ? window.optimizeImageUrl(prod.image_url, { width: 450, quality: 75 }) : (prod.image_url || 'boylogo.jpg');
-          const btnText = isUnavailable ? 'Esgotado' : (isBlackBeforeStart ? '⏰ Libera às 18h' : '+ Adicionar');
+          const btnText = isUnavailable ? 'Esgotado' : (isBlackBeforeStart ? '⏰ Libera às 16h' : '+ Adicionar');
           html += `
             <div class="food-card ${isUnavailable ? 'card-unavailable' : ''}" data-product-id="${prod.id}">
               <div class="food-card-img-box">
@@ -948,7 +940,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
           }
           if (!isBlackPromoCurrentlyLive()) {
-            alert('A promoção Black do Boy libera hoje às 18:00! Aguarde o cronômetro zerar.');
+            alert('A promoção Black do Boy libera hoje às 16:00! Aguarde o cronômetro zerar.');
             return;
           }
           const inCart = getBlackPromoQtyInCart();
@@ -1371,17 +1363,17 @@ document.addEventListener('DOMContentLoaded', async () => {
           `;
         });
 
-        const hasOnlyBeverageInBlackPromo = isBlackPromoActiveForCurrentStore() && window.cart.items.length > 0 && getBlackPromoQtyInCart() === 0;
-        if (hasOnlyBeverageInBlackPromo) {
+        const hasInvalidItemInBlackPromo = isBlackPromoActiveForCurrentStore() && window.cart.items.some(i => !isBlackPromoProduct(i));
+        if (hasInvalidItemInBlackPromo) {
           itemsHtml += `
             <div style="background:rgba(239,68,68,0.15); border:1px solid #ef4444; color:#fca5a5; padding:10px 12px; border-radius:10px; font-size:0.82rem; font-weight:700; margin-top:8px;">
-              ⚠️ Hoje não é possível pedir bebidas sozinhas. Adicione o combo <strong>BLACK DO BOY COMBO 4 BURGUER</strong> para finalizar seu pedido!
+              ⚠️ Hoje está disponível apenas o combo <strong>BLACK DO BOY COMBO 4 BURGUER</strong> (sem bebidas ou outros itens). Remova os outros itens para finalizar!
             </div>
           `;
         }
 
         dom.cartDrawerItems.innerHTML = itemsHtml;
-        dom.btnGoCheckout.disabled = !isMinMet || !state.isStoreOpen || hasOnlyBeverageInBlackPromo;
+        dom.btnGoCheckout.disabled = !isMinMet || !state.isStoreOpen || hasInvalidItemInBlackPromo;
 
         // Botões de quantidade e exclusão
         dom.cartDrawerItems.querySelectorAll('.btn-cart-plus').forEach(btn => {
@@ -1909,7 +1901,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (isBlackPromoProduct(state.currentModalProduct)) {
           if (!isBlackPromoCurrentlyLive()) {
-            alert('A promoção Black do Boy libera hoje às 18:00! Aguarde o cronômetro zerar.');
+            alert('A promoção Black do Boy libera hoje às 16:00! Aguarde o cronômetro zerar.');
             return;
           }
           const maxPerPerson = window.BLACK_PROMO_CONFIG?.maxPerPerson || 4;
