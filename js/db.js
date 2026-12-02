@@ -403,6 +403,16 @@
       };
     },
 
+    async getBlackPromoStats() {
+      try {
+        const result = await api('get-black-promo-stats', 'GET');
+        return result?.data || null;
+      } catch (e) {
+        console.warn('Erro ao buscar contador da promoção:', e);
+        return null;
+      }
+    },
+
     // ----------------------------------------
     // 1. CONFIGURAÇÕES
     // ----------------------------------------
@@ -868,6 +878,10 @@
         } catch (e) {
           lastErr = e;
           console.warn(`[db.createOrder] Tentativa ${attempt}/3 falhou:`, e);
+          const msg = String(e?.message || '');
+          if (msg.includes('promoção') || msg.includes('Limite') || msg.includes('Restam apenas') || msg.includes('esgotada')) {
+            break;
+          }
         }
         if (attempt < 3) await new Promise(res => setTimeout(res, 500 * attempt));
       }

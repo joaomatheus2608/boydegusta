@@ -20,7 +20,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     modalSelectedOptionals: [],
     modalNotes: '',
     modalComboCounts: {},
-    modalSelectedFlavor: ''
+    modalSelectedFlavor: '',
+    blackPromoStats: {
+      enabled: false,
+      sold: 0,
+      remaining: 500,
+      limit: 500,
+      maxPerPerson: 4,
+      isSoldOut: false,
+      startTime: window.getBlackPromoStartTimestamp ? window.getBlackPromoStartTimestamp() : 0
+    }
   };
 
   // Elementos do DOM
@@ -28,6 +37,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Header & Navegação
     storeStatusBadge: document.getElementById('storeStatusBadge'),
     storeClosedAlert: document.getElementById('storeClosedAlert'),
+    blackPromoBanner: document.getElementById('blackPromoBanner'),
     categoryNavScroll: document.getElementById('categoryNavScroll'),
     menuSectionsContainer: document.getElementById('menuSectionsContainer'),
     searchInput: document.getElementById('searchInput'),
@@ -192,17 +202,86 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (state.promotions.length === 0 && window.INITIAL_PROMOTIONS) {
           state.promotions = window.INITIAL_PROMOTIONS;
         }
+
+        // MODO PROMOÇÃO RELÂMPAGO: BLACK DO BOY (apenas Lote 92)
+        const bpCfg = window.BLACK_PROMO_CONFIG;
+        if (bpCfg && bpCfg.enabled) {
+          if (bootstrap.black_promo) {
+            state.blackPromoStats = { ...state.blackPromoStats, ...bootstrap.black_promo, enabled: true };
+          } else {
+            state.blackPromoStats.enabled = true;
+          }
+
+          // Mantém apenas categoria de Bebidas + categoria exclusiva da promoção
+          const isBeverageCategory = (cat) => {
+            const id = String(cat?.id || '').toLowerCase();
+            const slug = String(cat?.slug || '').toLowerCase();
+            const name = String(cat?.name || '').toLowerCase();
+            return id === 'cat-bebidas' || slug.includes('bebida') || name.includes('bebida');
+          };
+
+          const beverageCats = state.categories.filter(isBeverageCategory);
+          const beverageCatIds = new Set(beverageCats.map(c => c.id));
+
+          const blackCategory = {
+            id: bpCfg.categoryId,
+            name: bpCfg.categoryName,
+            slug: 'black-do-boy',
+            order_index: 0,
+            is_active: true
+          };
+
+          const blackProduct = {
+            id: bpCfg.productId,
+            category_id: bpCfg.categoryId,
+            name: bpCfg.productName,
+            description: bpCfg.productDescription,
+            price: bpCfg.price,
+            image_url: bpCfg.imageUrl,
+            is_promo: true,
+            is_active: true,
+            is_available: true,
+            burger_type: 'none',
+            order_index: 0,
+            is_black_promo: true
+          };
+
+          const beverageProducts = state.products.filter(p =>
+            beverageCatIds.has(p.category_id) || String(p.category_id || '').toLowerCase() === 'cat-bebidas'
+          );
+
+          state.categories = [blackCategory, ...beverageCats];
+          state.products = [blackProduct, ...beverageProducts];
+          state.promotions = [];
+        }
       }
 
       state.neighborhoods = bootstrap.neighborhoods || [];
       state.currentUser = window.auth.getCurrentUser();
 
       checkStoreStatus();
+      renderBlackPromoBanner();
       renderCategoryNav();
       renderMenu();
       updateCartUI();
       setupEventListeners();
       setupPhoneMasks();
+
+      // Cronômetro (1s) e atualização leve do contador (25s) durante a Black do Boy
+      if (activeStore === 'lote92' && window.BLACK_PROMO_CONFIG?.enabled) {
+        let wasLiveBefore = isBlackPromoCurrentlyLive();
+        setInterval(() => {
+          const isLiveNow = isBlackPromoCurrentlyLive();
+          renderBlackPromoBanner();
+          if (isLiveNow !== wasLiveBefore) {
+            wasLiveBefore = isLiveNow;
+            renderMenu();
+          }
+        }, 1000);
+
+        setInterval(refreshBlackPromoStats, 25000);
+        window.addEventListener('focus', refreshBlackPromoStats);
+      }
 
       // Atualiza endereços dinâmicos por loja
       const storeAddress = state.settings?.address || '';
@@ -226,7 +305,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   function checkStoreStatus() {
     if (!state.settings) return;
 
-    if (state.settings.store_status_mode === 'force_open') {
+    const activeStore = window.BOYDEGUSTA_STORE_ID || (typeof window.getCurrentStoreId === 'function' ? window.getCurrentStoreId() : 'lote92');
+    const isVrClosedForBlackPromo = activeStore === 'vilarica' && window.BLACK_PROMO_CONFIG?.enabled && window.BLACK_PROMO_CONFIG?.closeOtherStore;
+
+    if (isVrClosedForBlackPromo) {
+      state.isStoreOpen = false;
+    } else if (state.settings.store_status_mode === 'force_open') {
       state.isStoreOpen = true;
     } else if (state.settings.store_status_mode === 'force_closed') {
       state.isStoreOpen = false;
@@ -266,7 +350,21 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const escape = window.escapeHtml || (s => s);
     if (dom.storeClosedAlert) {
-      if (!state.isStoreOpen) {
+      if (isVrClosedForBlackPromo) {
+        dom.storeClosedAlert.style.display = 'flex';
+        dom.storeClosedAlert.innerHTML = `
+          <div class="store-alert-icon"><i class="fi fi-sr-clock"></i></div>
+          <div class="store-alert-text" style="display:flex; flex-direction:column; gap:8px;">
+            <div>
+              <strong>Unidade Vila Rica fechada hoje!</strong><br/>
+              Hoje acontece a promoção <strong>BLACK DO BOY (4 Hambúrgueres por R$ 25)</strong> exclusivamente na unidade <strong>Lote 92</strong> a partir das 18:00.
+            </div>
+            <a href="cardapio.html?loja=lote92" style="display:inline-flex; align-items:center; justify-content:center; padding:8px 14px; border-radius:8px; background:#fbbf24; color:#0f172a; font-weight:800; text-decoration:none; width:fit-content;">
+              🔥 Ir para Unidade Lote 92
+            </a>
+          </div>
+        `;
+      } else if (!state.isStoreOpen) {
         dom.storeClosedAlert.style.display = 'flex';
         dom.storeClosedAlert.innerHTML = `
           <div class="store-alert-icon"><i class="fi fi-sr-clock"></i></div>
@@ -279,6 +377,127 @@ document.addEventListener('DOMContentLoaded', async () => {
         dom.storeClosedAlert.style.display = 'none';
       }
     }
+  }
+
+  // ==========================================
+  // HELPERS & BANNER DA PROMOÇÃO BLACK DO BOY
+  // ==========================================
+  function isBlackPromoActiveForCurrentStore() {
+    const activeStore = window.BOYDEGUSTA_STORE_ID || (typeof window.getCurrentStoreId === 'function' ? window.getCurrentStoreId() : 'lote92');
+    return Boolean(window.BLACK_PROMO_CONFIG?.enabled && activeStore === 'lote92');
+  }
+
+  function isBlackPromoCurrentlyLive() {
+    if (!isBlackPromoActiveForCurrentStore()) return false;
+    const startTs = state.blackPromoStats?.startTime || (window.getBlackPromoStartTimestamp ? window.getBlackPromoStartTimestamp() : 0);
+    return Date.now() >= startTs;
+  }
+
+  function isBlackPromoProduct(product) {
+    if (!product || !window.BLACK_PROMO_CONFIG) return false;
+    return product.id === window.BLACK_PROMO_CONFIG.productId ||
+           product.is_black_promo === true ||
+           String(product.name || '').toUpperCase().includes('BLACK DO BOY');
+  }
+
+  function getBlackPromoQtyInCart() {
+    return (window.cart?.items || []).reduce((sum, item) => {
+      return sum + (isBlackPromoProduct(item) ? (Number(item.quantity) || 1) : 0);
+    }, 0);
+  }
+
+  async function refreshBlackPromoStats() {
+    if (!isBlackPromoActiveForCurrentStore() || !window.db?.getBlackPromoStats) return;
+    const fresh = await window.db.getBlackPromoStats();
+    if (fresh) {
+      const prevSoldOut = state.blackPromoStats.isSoldOut;
+      state.blackPromoStats = { ...state.blackPromoStats, ...fresh, enabled: true };
+      renderBlackPromoBanner();
+      if (prevSoldOut !== state.blackPromoStats.isSoldOut) {
+        renderMenu();
+      }
+    }
+  }
+
+  function renderBlackPromoBanner() {
+    if (!dom.blackPromoBanner) return;
+    if (!isBlackPromoActiveForCurrentStore()) {
+      dom.blackPromoBanner.style.display = 'none';
+      return;
+    }
+
+    const cfg = window.BLACK_PROMO_CONFIG;
+    const stats = state.blackPromoStats || {};
+    const limit = Number(stats.limit) || cfg.maxTotalStock || 500;
+    const sold = Math.min(limit, Math.max(0, Number(stats.sold) || 0));
+    const remaining = Math.max(0, limit - sold);
+    const pct = Math.min(100, Math.round((sold / limit) * 100));
+    const isSoldOut = remaining <= 0;
+
+    const startTs = stats.startTime || (window.getBlackPromoStartTimestamp ? window.getBlackPromoStartTimestamp() : 0);
+    const diffMs = Math.max(0, startTs - Date.now());
+    const isLive = diffMs === 0;
+
+    const totalSec = Math.floor(diffMs / 1000);
+    const hrs = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+    const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+    const secs = String(totalSec % 60).padStart(2, '0');
+
+    let statusTopHtml = '';
+    if (isSoldOut) {
+      statusTopHtml = `
+        <div style="display:inline-flex; align-items:center; gap:6px; background:#ef4444; color:#fff; font-weight:800; font-size:0.78rem; padding:4px 10px; border-radius:999px; letter-spacing:0.4px;">
+          🚫 PROMOÇÃO ESGOTADA HOJE
+        </div>
+      `;
+    } else if (!isLive) {
+      statusTopHtml = `
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:rgba(0,0,0,0.45); border:1px solid rgba(251,191,36,0.35); border-radius:12px; padding:10px 14px; margin-bottom:10px;">
+          <div style="font-size:0.85rem; color:#fde68a; font-weight:700;">
+            ⏰ A promoção libera hoje às <strong>18:00</strong>! Faltam:
+          </div>
+          <div style="font-family:'Outfit', monospace; font-size:1.35rem; font-weight:900; color:#fbbf24; letter-spacing:1.5px;">
+            ${hrs}:${mins}:${secs}
+          </div>
+        </div>
+      `;
+    } else {
+      statusTopHtml = `
+        <div style="display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg,#16a34a,#15803d); color:#fff; font-weight:800; font-size:0.78rem; padding:4px 10px; border-radius:999px; margin-bottom:8px;">
+          🔥 LIBERADA AGORA • CORRE QUE ACABA RÁPIDO!
+        </div>
+      `;
+    }
+
+    dom.blackPromoBanner.style.display = 'block';
+    dom.blackPromoBanner.innerHTML = `
+      <div style="background:linear-gradient(135deg, #18181b 0%, #27150c 100%); border:1.5px solid ${isSoldOut ? '#ef4444' : '#f59e0b'}; border-radius:16px; padding:16px; box-shadow:0 10px 28px rgba(0,0,0,0.4);">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+          <div>
+            <div style="font-size:1.05rem; font-weight:900; color:#fbbf24; letter-spacing:0.3px;">
+              🔥 ${cfg.productName} — R$ 25,00
+            </div>
+            <div style="font-size:0.82rem; color:#e5e7eb; margin-top:2px;">
+              2 de Cream Cheese + 2 de Cheddar • Máx. <strong>4 combos</strong> por pessoa • Adicionais e bebidas liberados
+            </div>
+          </div>
+        </div>
+
+        ${statusTopHtml}
+
+        <div style="margin-top:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.84rem; font-weight:700; color:#fff; margin-bottom:6px; gap:8px; flex-wrap:wrap;">
+            <span>🔥 <strong style="color:#fbbf24;">${sold}</strong> de <strong>${limit}</strong> combos já pedidos</span>
+            <span style="color:${isSoldOut ? '#f87171' : '#4ade80'};">
+              ${isSoldOut ? '0 restantes (aguarde cancelamentos)' : `Restam ${remaining} combos!`}
+            </span>
+          </div>
+          <div style="width:100%; height:10px; background:rgba(255,255,255,0.12); border-radius:999px; overflow:hidden;">
+            <div style="width:${pct}%; height:100%; background:${isSoldOut ? '#ef4444' : 'linear-gradient(90deg, #f59e0b, #ef4444)'}; border-radius:999px; transition:width 0.4s ease;"></div>
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   // ==========================================
@@ -630,7 +849,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         `;
 
         categoryProducts.forEach(prod => {
-          const isUnavailable = prod.is_available === false;
+          const isBlackProd = isBlackPromoProduct(prod);
+          const isBlackBeforeStart = isBlackProd && !isBlackPromoCurrentlyLive();
+          const isBlackSoldOut = isBlackProd && Boolean(state.blackPromoStats?.isSoldOut);
+          const isUnavailable = prod.is_available === false || isBlackSoldOut;
           const promoDays = window.normalizePromoDays ? window.normalizePromoDays(prod.promo_days, prod.monday_price) : (Array.isArray(prod.promo_days) ? prod.promo_days.map(Number) : (prod.monday_price ? [1] : []));
           const promoPrice = Number(prod.promo_price) || Number(prod.monday_price) || 0;
           const isPromoActive = prod.is_promo !== false;
@@ -643,7 +865,12 @@ document.addEventListener('DOMContentLoaded', async () => {
           let priceDisplayHtml = '';
           let promoBadgeHtml = '';
 
-          if (isPromoToday) {
+          if (isBlackProd) {
+            priceDisplayHtml = `<span class="food-card-price-val" style="color: #22c55e; font-weight: 900;">${window.formatCurrency(effectivePrice)}</span>`;
+            promoBadgeHtml = isBlackSoldOut
+              ? '<span class="badge-tag-promo" style="background:#ef4444;">ESGOTADO</span>'
+              : '<span class="badge-tag-promo" style="background:linear-gradient(135deg,#f59e0b,#dc2626);">🔥 BLACK DO BOY</span>';
+          } else if (isPromoToday) {
             priceDisplayHtml = `
               <div style="display: flex; flex-direction: column;">
                 ${regularPrice > 0 && regularPrice !== effectivePrice ? `<s style="font-size: 0.75rem; color: var(--text-muted); line-height: 1;">${window.formatCurrency(regularPrice)}</s>` : ''}
@@ -667,6 +894,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           }
 
           const optimizedImgUrl = window.optimizeImageUrl ? window.optimizeImageUrl(prod.image_url, { width: 450, quality: 75 }) : (prod.image_url || 'boylogo.jpg');
+          const btnText = isUnavailable ? 'Esgotado' : (isBlackBeforeStart ? '⏰ Libera às 18h' : '+ Adicionar');
           html += `
             <div class="food-card ${isUnavailable ? 'card-unavailable' : ''}" data-product-id="${prod.id}">
               <div class="food-card-img-box">
@@ -680,8 +908,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 </div>
                 <div class="food-card-bottom">
                   ${priceDisplayHtml}
-                  <button class="btn-card-add" ${isUnavailable ? 'disabled' : ''}>
-                    ${isUnavailable ? 'Esgotado' : '+ Adicionar'}
+                  <button class="btn-card-add" ${(isUnavailable || isBlackBeforeStart) ? 'disabled' : ''}>
+                    ${btnText}
                   </button>
                 </div>
               </div>
@@ -713,7 +941,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       card.addEventListener('click', () => {
         const prodId = card.getAttribute('data-product-id');
         const product = state.products.find(p => p.id === prodId);
-        if (product && product.is_available !== false) {
+        if (!product) return;
+        if (isBlackPromoProduct(product)) {
+          if (state.blackPromoStats?.isSoldOut) {
+            alert('Promoção esgotada! Todos os 500 combos já foram pedidos hoje.');
+            return;
+          }
+          if (!isBlackPromoCurrentlyLive()) {
+            alert('A promoção Black do Boy libera hoje às 18:00! Aguarde o cronômetro zerar.');
+            return;
+          }
+          const inCart = getBlackPromoQtyInCart();
+          const maxPerPerson = window.BLACK_PROMO_CONFIG?.maxPerPerson || 4;
+          if (inCart >= maxPerPerson) {
+            alert(`Você já atingiu o limite máximo de ${maxPerPerson} combos da promoção no seu carrinho!`);
+            return;
+          }
+        }
+        if (product.is_available !== false) {
           openProductModal(product);
         }
       });
@@ -1131,7 +1376,21 @@ document.addEventListener('DOMContentLoaded', async () => {
           btn.addEventListener('click', () => {
             const id = btn.getAttribute('data-cart-id');
             const itm = window.cart.items.find(i => i.cartItemId === id);
-            if (itm) window.cart.updateQuantity(id, itm.quantity + 1);
+            if (!itm) return;
+            if (isBlackPromoProduct(itm)) {
+              const maxPerPerson = window.BLACK_PROMO_CONFIG?.maxPerPerson || 4;
+              const inCart = getBlackPromoQtyInCart();
+              const remaining = state.blackPromoStats?.remaining ?? 500;
+              if (inCart >= maxPerPerson) {
+                alert(`Limite máximo de ${maxPerPerson} combos da promoção por pessoa.`);
+                return;
+              }
+              if (inCart >= remaining) {
+                alert(`Restam apenas ${remaining} combo(s) disponível(is) na promoção!`);
+                return;
+              }
+            }
+            window.cart.updateQuantity(id, itm.quantity + 1);
           });
         });
 
@@ -1383,10 +1642,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.open(whatsappUrl, '_blank');
       };
 
-      // Limpa carrinho
+      // Limpa carrinho e atualiza contador da promoção
       window.cart.clear();
+      refreshBlackPromoStats();
     } catch (err) {
       console.error('Erro ao registrar pedido:', err);
+      refreshBlackPromoStats();
       alert(err.message || 'Ocorreu um erro ao registrar o pedido no sistema. Verifique sua conexão e tente novamente.');
     } finally {
       dom.btnConfirmOrder.disabled = false;
@@ -1573,6 +1834,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     if (dom.btnModalQtyPlus) {
       dom.btnModalQtyPlus.addEventListener('click', () => {
+        if (state.currentModalProduct && isBlackPromoProduct(state.currentModalProduct)) {
+          const maxPerPerson = window.BLACK_PROMO_CONFIG?.maxPerPerson || 4;
+          const inCart = getBlackPromoQtyInCart();
+          const remaining = state.blackPromoStats?.remaining ?? 500;
+          const maxCanAdd = Math.max(0, Math.min(maxPerPerson - inCart, remaining));
+          if (state.modalQty >= maxCanAdd) {
+            if (inCart + state.modalQty >= maxPerPerson) {
+              alert(`Limite máximo de ${maxPerPerson} combos da promoção por pessoa.`);
+            } else {
+              alert(`Restam apenas ${remaining} combo(s) disponível(is) na promoção!`);
+            }
+            return;
+          }
+        }
         state.modalQty += 1;
         dom.productModalQtyVal.textContent = state.modalQty;
         updateModalDynamicPrice();
@@ -1618,6 +1893,28 @@ document.addEventListener('DOMContentLoaded', async () => {
           comboChoices = Object.entries(state.modalComboCounts)
             .filter(([_, qty]) => qty > 0)
             .map(([name, qty]) => ({ name, qty }));
+        }
+
+        if (isBlackPromoProduct(state.currentModalProduct)) {
+          if (!isBlackPromoCurrentlyLive()) {
+            alert('A promoção Black do Boy libera hoje às 18:00! Aguarde o cronômetro zerar.');
+            return;
+          }
+          const maxPerPerson = window.BLACK_PROMO_CONFIG?.maxPerPerson || 4;
+          const inCart = getBlackPromoQtyInCart();
+          const remaining = state.blackPromoStats?.remaining ?? 500;
+          if (remaining <= 0) {
+            alert('Promoção esgotada! Todos os 500 combos já foram pedidos hoje.');
+            return;
+          }
+          if (inCart + state.modalQty > maxPerPerson) {
+            alert(`Limite máximo de ${maxPerPerson} combos por pessoa! Você já tem ${inCart} no carrinho.`);
+            return;
+          }
+          if (inCart + state.modalQty > remaining) {
+            alert(`Restam apenas ${remaining} combo(s) disponível(is) na promoção!`);
+            return;
+          }
         }
 
         const effectivePrice = getProductEffectivePrice(state.currentModalProduct);

@@ -80,6 +80,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   updateStoreStatus();
   setInterval(updateStoreStatus, 60000);
 
+  // Destaque da Promoção Black do Boy (Lote 92 aberta, Vila Rica fechada hoje)
+  if (window.BLACK_PROMO_CONFIG && window.BLACK_PROMO_CONFIG.enabled) {
+    const btnLote92 = document.getElementById('btnStoreLote92');
+    const btnVilaRica = document.getElementById('btnStoreVilaRica');
+    if (btnLote92) {
+      const tag = btnLote92.querySelector('.store-select-tag');
+      if (tag) {
+        tag.innerHTML = `<span style="color:#fbbf24; font-weight:800;">🔥 BLACK DO BOY HOJE: 4 Burguers R$ 25 (às 18h)</span>`;
+      }
+    }
+    if (btnVilaRica && window.BLACK_PROMO_CONFIG.closeOtherStore) {
+      btnVilaRica.style.opacity = '0.55';
+      const tag = btnVilaRica.querySelector('.store-select-tag');
+      if (tag) {
+        tag.innerHTML = `<span style="color:#f87171; font-weight:700;">Fechada hoje • Promoção exclusiva no Lote 92</span>`;
+      }
+      btnVilaRica.addEventListener('click', (e) => {
+        e.preventDefault();
+        alert('A unidade Vila Rica está fechada hoje! A promoção Black do Boy (4 Hambúrgueres por R$ 25,00) acontece exclusivamente na unidade Lote 92 a partir das 18:00.');
+      });
+    }
+  }
+
   // Toggle do menu de horários
   if (dom.btnToggleHours && dom.hoursAccordionContent) {
     dom.btnToggleHours.addEventListener('click', () => {

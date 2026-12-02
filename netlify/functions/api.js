@@ -7,6 +7,85 @@
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 
+// Configuração da Promoção Relâmpago (Black do Boy)
+const BLACK_PROMO = {
+  enabled: true,
+  eventDate: '2026-12-02', // YYYY-MM-DD (horário de Brasília -03:00)
+  startHour: 18,
+  startMinute: 0,
+  storeId: 'lote92',
+  productId: 'prod-black-boy-4-burguer',
+  productName: 'BLACK DO BOY COMBO 4 BURGUER',
+  maxPerPerson: 4,
+  maxTotalStock: 500
+};
+
+function normalizePhoneKey(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  // Remove código do país 55 se houver
+  if (digits.length > 11 && digits.startsWith('55')) {
+    return digits.slice(2);
+  }
+  return digits;
+}
+
+function isBlackPromoItem(item) {
+  const id = String(item?.id || item?.product_id || '').toLowerCase();
+  const name = String(item?.name || item?.product_name || '').toUpperCase();
+  return id === BLACK_PROMO.productId || name.includes('BLACK DO BOY');
+}
+
+function getBlackPromoStartTs() {
+  const hh = String(BLACK_PROMO.startHour).padStart(2, '0');
+  const mm = String(BLACK_PROMO.startMinute).padStart(2, '0');
+  return new Date(`${BLACK_PROMO.eventDate}T${hh}:${mm}:00-03:00`).getTime();
+}
+
+async function getBlackPromoStats() {
+  if (!BLACK_PROMO.enabled) {
+    return { enabled: false, sold: 0, remaining: 0, limit: BLACK_PROMO.maxTotalStock, isSoldOut: false, byPhone: {} };
+  }
+  const dayStartIso = new Date(`${BLACK_PROMO.eventDate}T00:00:00-03:00`).toISOString();
+  const queryPath = `/orders?select=id,status,customer_phone,created_at,order_items(product_name,quantity)&or=(store_id.eq.lote92,store_id.is.null)&status=neq.cancelado&created_at=gte.${encodeURIComponent(dayStartIso)}&limit=1000`;
+  const orders = await supabaseFetch(queryPath).catch(() => []);
+
+  let sold = 0;
+  const byPhone = {};
+
+  if (Array.isArray(orders)) {
+    for (const order of orders) {
+      if (String(order.status || '').toLowerCase() === 'cancelado') continue;
+      const items = Array.isArray(order.order_items) ? order.order_items : [];
+      let orderPromoQty = 0;
+      for (const item of items) {
+        if (isBlackPromoItem(item)) {
+          orderPromoQty += Math.max(0, Number(item.quantity) || 0);
+        }
+      }
+      if (orderPromoQty > 0) {
+        sold += orderPromoQty;
+        const phoneKey = normalizePhoneKey(order.customer_phone);
+        if (phoneKey) {
+          byPhone[phoneKey] = (byPhone[phoneKey] || 0) + orderPromoQty;
+        }
+      }
+    }
+  }
+
+  return {
+    enabled: true,
+    sold,
+    remaining: Math.max(0, BLACK_PROMO.maxTotalStock - sold),
+    limit: BLACK_PROMO.maxTotalStock,
+    maxPerPerson: BLACK_PROMO.maxPerPerson,
+    isSoldOut: sold >= BLACK_PROMO.maxTotalStock,
+    serverTime: Date.now(),
+    startTime: getBlackPromoStartTs(),
+    byPhone
+  };
+}
+
 function supabaseHeaders() {
   return {
     'apikey': SUPABASE_SERVICE_KEY,
@@ -127,7 +206,7 @@ exports.handler = async function(event) {
         optFilter = '&or=(store_id.eq.lote92,store_id.is.null)';
       }
 
-      const [settingsData, hoursData, categories, products, optionals, promotions, neighborhoods, couriers] = await Promise.all([
+      const [settingsData, hoursData, categories, products, optionals, promotions, neighborhoods, couriers, blackPromoStats] = await Promise.all([
         supabaseFetch('/settings?limit=1').catch(() => null),
         supabaseFetch('/operating_hours?order=day_of_week').catch(() => []),
         supabaseFetch(`/categories?order=order_index${catFilter}`).catch(() => []),
@@ -135,8 +214,19 @@ exports.handler = async function(event) {
         supabaseFetch(`/optionals?order=name${optFilter}`).catch(() => []),
         supabaseFetch('/promotions?order=created_at.desc').catch(() => []),
         supabaseFetch('/neighborhoods?order=name').catch(() => []),
-        supabaseFetch('/couriers?order=name').catch(() => [])
+        supabaseFetch('/couriers?order=name').catch(() => []),
+        (BLACK_PROMO.enabled && store !== 'vilarica') ? getBlackPromoStats().catch(() => null) : Promise.resolve(null)
       ]);
+      const publicBlackPromo = blackPromoStats ? {
+        enabled: blackPromoStats.enabled,
+        sold: blackPromoStats.sold,
+        remaining: blackPromoStats.remaining,
+        limit: blackPromoStats.limit,
+        maxPerPerson: blackPromoStats.maxPerPerson,
+        isSoldOut: blackPromoStats.isSoldOut,
+        serverTime: blackPromoStats.serverTime,
+        startTime: blackPromoStats.startTime
+      } : null;
       return respond(200, {
         data: {
           settings: Array.isArray(settingsData) ? settingsData[0] : settingsData,
@@ -146,7 +236,27 @@ exports.handler = async function(event) {
           optionals: optionals || [],
           promotions: promotions || [],
           neighborhoods: neighborhoods || [],
-          couriers: couriers || []
+          couriers: couriers || [],
+          black_promo: publicBlackPromo
+        }
+      });
+    }
+
+    // -------------------------------------------------------
+    // GET BLACK PROMO STATS (Contador leve em tempo real)
+    // -------------------------------------------------------
+    if (method === 'GET' && path === 'get-black-promo-stats') {
+      const stats = await getBlackPromoStats();
+      return respond(200, {
+        data: {
+          enabled: stats.enabled,
+          sold: stats.sold,
+          remaining: stats.remaining,
+          limit: stats.limit,
+          maxPerPerson: stats.maxPerPerson,
+          isSoldOut: stats.isSoldOut,
+          serverTime: stats.serverTime,
+          startTime: stats.startTime
         }
       });
     }
@@ -537,6 +647,43 @@ exports.handler = async function(event) {
     // -------------------------------------------------------
     if (method === 'POST' && path === 'create-order') {
       const { items, ...orderData } = body;
+
+      // Validação da Promoção Black do Boy (horário, limite por pessoa e limite global de 500 combos)
+      if (BLACK_PROMO.enabled && (orderData.store_id || 'lote92') === BLACK_PROMO.storeId) {
+        const promoQtyInOrder = Array.isArray(items)
+          ? items.reduce((sum, item) => sum + (isBlackPromoItem(item) ? (Number(item.quantity) || 1) : 0), 0)
+          : 0;
+
+        if (promoQtyInOrder > 0) {
+          if (Date.now() < getBlackPromoStartTs()) {
+            return respond(400, { error: 'A promoção Black do Boy começa hoje às 18:00! Aguarde o cronômetro zerar para pedir.' });
+          }
+
+          if (promoQtyInOrder > BLACK_PROMO.maxPerPerson) {
+            return respond(400, { error: `Limite máximo de ${BLACK_PROMO.maxPerPerson} combos por pessoa atingido neste pedido.` });
+          }
+
+          const stats = await getBlackPromoStats();
+          if (stats.remaining <= 0) {
+            return respond(400, { error: 'Promoção esgotada! Todos os 500 combos (2.000 hambúrgueres) já foram pedidos hoje.' });
+          }
+          if (promoQtyInOrder > stats.remaining) {
+            return respond(400, { error: `Restam apenas ${stats.remaining} combo(s) da promoção disponível(is) no momento!` });
+          }
+
+          const phoneKey = normalizePhoneKey(orderData.customer_phone);
+          if (phoneKey) {
+            const alreadyOrdered = stats.byPhone[phoneKey] || 0;
+            if (alreadyOrdered + promoQtyInOrder > BLACK_PROMO.maxPerPerson) {
+              const canStillOrder = Math.max(0, BLACK_PROMO.maxPerPerson - alreadyOrdered);
+              if (canStillOrder === 0) {
+                return respond(400, { error: `Este WhatsApp já atingiu o limite máximo de ${BLACK_PROMO.maxPerPerson} combos da promoção hoje.` });
+              }
+              return respond(400, { error: `Este WhatsApp já pediu ${alreadyOrdered} combo(s) hoje. Você pode pedir no máximo mais ${canStillOrder} combo(s).` });
+            }
+          }
+        }
+      }
 
       // Obtém o maior order_number atual no banco para calcular o próximo sequencial
       // IMPORTANTE: filtra NULLs direto na query (?not.is=null) para evitar que o PostgreSQL
