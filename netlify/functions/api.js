@@ -207,8 +207,12 @@ exports.handler = async function(event) {
         optFilter = '&or=(store_id.eq.lote92,store_id.is.null)';
       }
 
+      const settingsFilter = store === 'vilarica'
+        ? '/settings?store_id=eq.vilarica&limit=1'
+        : '/settings?or=(store_id.eq.lote92,store_id.is.null)&limit=1';
+
       const [settingsData, hoursData, categories, products, optionals, promotions, neighborhoods, couriers, blackPromoStats] = await Promise.all([
-        supabaseFetch('/settings?limit=1').catch(() => null),
+        supabaseFetch(settingsFilter).catch(() => null),
         supabaseFetch('/operating_hours?order=day_of_week').catch(() => []),
         supabaseFetch(`/categories?order=order_index${catFilter}`).catch(() => []),
         supabaseFetch(`/products?order=name${prodFilter}`).catch(() => []),
@@ -266,7 +270,11 @@ exports.handler = async function(event) {
     // GET SETTINGS
     // -------------------------------------------------------
     if (method === 'GET' && path === 'get-settings') {
-      const data = await supabaseFetch('/settings?limit=1');
+      const store = event.queryStringParameters?.store;
+      const settingsUrl = store === 'vilarica'
+        ? '/settings?store_id=eq.vilarica&limit=1'
+        : '/settings?or=(store_id.eq.lote92,store_id.is.null)&limit=1';
+      const data = await supabaseFetch(settingsUrl);
       return respond(200, { data: Array.isArray(data) ? data[0] : data });
     }
 
@@ -275,13 +283,22 @@ exports.handler = async function(event) {
     // -------------------------------------------------------
     if (method === 'POST' && path === 'update-settings') {
       const { id, ...fields } = body;
+      const targetStore = fields.store_id === 'vilarica' ? 'vilarica' : 'lote92';
+      fields.store_id = targetStore;
       fields.updated_at = new Date().toISOString();
-      if (id) {
-        const data = await supabaseFetch(`/settings?id=eq.${id}`, {
+
+      const findUrl = targetStore === 'vilarica'
+        ? '/settings?store_id=eq.vilarica&limit=1'
+        : '/settings?or=(store_id.eq.lote92,store_id.is.null)&limit=1';
+      const existing = await supabaseFetch(findUrl).catch(() => []);
+      const existingId = Array.isArray(existing) && existing[0]?.id ? existing[0].id : null;
+
+      if (existingId) {
+        const data = await supabaseFetch(`/settings?id=eq.${existingId}`, {
           method: 'PATCH',
           body: JSON.stringify(fields)
         });
-        return respond(200, { data });
+        return respond(200, { data: Array.isArray(data) ? data[0] : data });
       } else {
         const data = await supabaseFetch('/settings', {
           method: 'POST',

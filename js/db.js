@@ -419,10 +419,19 @@
     async getSettings(requestedStoreId) {
       const activeStore = requestedStoreId || getCurrentStoreId();
       if (activeStore === 'vilarica') {
+        try {
+          const result = await api('get-settings&store=vilarica', 'GET');
+          if (result.data) {
+            setStored('boydegusta_vr_settings', result.data);
+            return result.data;
+          }
+        } catch (e) {
+          console.warn('Erro ao buscar settings VR via API:', e);
+        }
         return getStored('boydegusta_vr_settings', window.INITIAL_SETTINGS_VILARICA);
       }
       try {
-        const result = await api('get-settings', 'GET');
+        const result = await api('get-settings&store=lote92', 'GET');
         if (result.data) {
           setStored(STORAGE_KEYS.SETTINGS, result.data);
           return result.data;
@@ -437,13 +446,13 @@
       const activeStore = requestedStoreId || getCurrentStoreId();
       if (activeStore === 'vilarica') {
         const current = getStored('boydegusta_vr_settings', window.INITIAL_SETTINGS_VILARICA);
-        const updated = { ...current, ...newSettings, updated_at: new Date().toISOString() };
+        const updated = { ...current, ...newSettings, store_id: 'vilarica', updated_at: new Date().toISOString() };
         setStored('boydegusta_vr_settings', updated);
-        try { await api('update-settings', 'POST', { ...updated, store_id: 'vilarica' }); } catch (e) { console.warn('Erro ao salvar settings VR no Supabase:', e); }
+        try { await api('update-settings', 'POST', updated); } catch (e) { console.warn('Erro ao salvar settings VR no Supabase:', e); }
         return updated;
       }
       const current = getStored(STORAGE_KEYS.SETTINGS, window.INITIAL_SETTINGS);
-      const updated = { ...current, ...newSettings, updated_at: new Date().toISOString() };
+      const updated = { ...current, ...newSettings, store_id: 'lote92', updated_at: new Date().toISOString() };
       setStored(STORAGE_KEYS.SETTINGS, updated);
       try {
         await api('update-settings', 'POST', updated);
