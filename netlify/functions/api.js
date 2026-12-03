@@ -9,7 +9,7 @@ const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 
 // Configuração da Promoção Relâmpago (Black do Boy)
 const BLACK_PROMO = {
-  enabled: true,
+  enabled: false,
   eventDate: '2026-12-02', // YYYY-MM-DD (horário de Brasília -03:00)
   startHour: 16,
   startMinute: 0,

@@ -20,7 +20,7 @@ window.APP_CONFIG = APP_CONFIG;
 
 // Configuração da Promoção Relâmpago (Black do Boy)
 window.BLACK_PROMO_CONFIG = {
-  enabled: true,
+  enabled: false,
   eventDate: '2026-12-02', // Data no fuso America/Sao_Paulo (-03:00)
   startHour: 16,
   startMinute: 0,
