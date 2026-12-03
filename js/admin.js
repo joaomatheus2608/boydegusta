@@ -858,7 +858,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function renderPosCategories() {
-    if (isBlackPromoAdminActive()) {
+    if (isBlackPromoAdminActive() && window.BLACK_PROMO_CONFIG?.exclusiveMode) {
       dom.posCategoryFilters.innerHTML = `<button type="button" class="pos-cat-chip active" data-cat="all">🔥 Black do Boy (Somente Promoção)</button>`;
       return;
     }
@@ -910,9 +910,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     const query = (adminState.posSearch || '').toLowerCase().trim();
     let items = [];
 
-    if (isBlackPromoAdminActive()) {
+    if (isBlackPromoAdminActive() && window.BLACK_PROMO_CONFIG?.exclusiveMode) {
       items = [getBlackPromoAdminProduct()];
     } else {
+      if (isBlackPromoAdminActive() && (adminState.posActiveCategory === 'all' || adminState.posActiveCategory === 'promos')) {
+        items.push(getBlackPromoAdminProduct());
+      }
       if (adminState.posActiveCategory === 'all' || adminState.posActiveCategory === 'promos') {
         (adminState.promotions || []).forEach(promo => {
           if (promo.is_active !== false) {

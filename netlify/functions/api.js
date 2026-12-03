@@ -9,9 +9,10 @@ const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 
 // Configuração da Promoção Relâmpago (Black do Boy)
 const BLACK_PROMO = {
-  enabled: false,
-  eventDate: '2026-12-02', // YYYY-MM-DD (horário de Brasília -03:00)
-  startHour: 16,
+  enabled: true,
+  exclusiveMode: false,
+  eventDate: '2026-12-03', // YYYY-MM-DD (horário de Brasília -03:00)
+  startHour: 18,
   startMinute: 0,
   storeId: 'lote92',
   productId: 'prod-black-boy-4-burguer',
@@ -654,13 +655,14 @@ exports.handler = async function(event) {
           ? items.reduce((sum, item) => sum + (isBlackPromoItem(item) ? (Number(item.quantity) || 1) : 0), 0)
           : 0;
 
-        const hasNonPromoItem = Array.isArray(items) && items.some(item => !isBlackPromoItem(item));
-        if (hasNonPromoItem) {
-          return respond(400, { error: 'Hoje está disponível apenas o combo BLACK DO BOY COMBO 4 BURGUER (sem bebidas ou adicionais).' });
-        }
-
-        if (promoQtyInOrder === 0) {
-          return respond(400, { error: 'Adicione o combo BLACK DO BOY COMBO 4 BURGUER para finalizar seu pedido!' });
+        if (BLACK_PROMO.exclusiveMode) {
+          const hasNonPromoItem = Array.isArray(items) && items.some(item => !isBlackPromoItem(item));
+          if (hasNonPromoItem) {
+            return respond(400, { error: 'Hoje está disponível apenas o combo BLACK DO BOY COMBO 4 BURGUER (sem bebidas ou adicionais).' });
+          }
+          if (promoQtyInOrder === 0) {
+            return respond(400, { error: 'Adicione o combo BLACK DO BOY COMBO 4 BURGUER para finalizar seu pedido!' });
+          }
         }
 
         if (promoQtyInOrder > 0) {

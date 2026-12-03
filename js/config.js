@@ -20,12 +20,13 @@ window.APP_CONFIG = APP_CONFIG;
 
 // Configuração da Promoção Relâmpago (Black do Boy)
 window.BLACK_PROMO_CONFIG = {
-  enabled: false,
-  eventDate: '2026-12-02', // Data no fuso America/Sao_Paulo (-03:00)
-  startHour: 16,
+  enabled: true,
+  exclusiveMode: false, // false = Black + cardápio completo abertos ao mesmo tempo
+  eventDate: '2026-12-03', // Data no fuso America/Sao_Paulo (-03:00)
+  startHour: 18,
   startMinute: 0,
   storeId: 'lote92',
-  closeOtherStore: true,
+  closeOtherStore: false,
   categoryId: 'cat-black-promo',
   categoryName: '🔥 Black do Boy',
   productId: 'prod-black-boy-4-burguer',

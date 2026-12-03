@@ -235,11 +235,17 @@ document.addEventListener('DOMContentLoaded', async () => {
             is_black_promo: true
           };
 
-          // Somente o combo da promoção (sem bebidas e sem adicionais)
-          state.categories = [blackCategory];
-          state.products = [blackProduct];
-          state.optionals = [];
-          state.promotions = [];
+          if (bpCfg.exclusiveMode) {
+            // Somente o combo da promoção (sem bebidas e sem adicionais)
+            state.categories = [blackCategory];
+            state.products = [blackProduct];
+            state.optionals = [];
+            state.promotions = [];
+          } else {
+            // Black + cardápio completo abertos ao mesmo tempo
+            state.categories = [blackCategory, ...state.categories];
+            state.products = [blackProduct, ...state.products];
+          }
         }
       }
 
@@ -629,7 +635,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function getFilteredOptionalsForProduct(product) {
     if (!product) return [];
-    if (isBlackPromoProduct(product) || isBlackPromoActiveForCurrentStore()) return [];
+    if (isBlackPromoProduct(product)) return [];
+    if (window.BLACK_PROMO_CONFIG?.exclusiveMode && isBlackPromoActiveForCurrentStore()) return [];
 
     const activeStore = window.BOYDEGUSTA_STORE_ID || (typeof window.getCurrentStoreId === 'function' ? window.getCurrentStoreId() : 'lote92');
     const productCategoryId = product.category_id || '';
@@ -1363,7 +1370,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           `;
         });
 
-        const hasInvalidItemInBlackPromo = isBlackPromoActiveForCurrentStore() && window.cart.items.some(i => !isBlackPromoProduct(i));
+        const hasInvalidItemInBlackPromo = Boolean(window.BLACK_PROMO_CONFIG?.exclusiveMode) && isBlackPromoActiveForCurrentStore() && window.cart.items.some(i => !isBlackPromoProduct(i));
         if (hasInvalidItemInBlackPromo) {
           itemsHtml += `
             <div style="background:rgba(239,68,68,0.15); border:1px solid #ef4444; color:#fca5a5; padding:10px 12px; border-radius:10px; font-size:0.82rem; font-weight:700; margin-top:8px;">
