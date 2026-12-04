@@ -11,14 +11,14 @@ const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 const BLACK_PROMO = {
   enabled: true,
   exclusiveMode: false,
-  eventDate: '2026-12-03', // YYYY-MM-DD (horário de Brasília -03:00)
+  eventDate: '2026-12-04', // YYYY-MM-DD (horário de Brasília -03:00)
   startHour: 18,
   startMinute: 0,
   storeId: 'lote92',
   productId: 'prod-black-boy-4-burguer',
   productName: 'BLACK DO BOY COMBO 4 BURGUER',
   maxPerPerson: 4,
-  maxTotalStock: 500
+  maxTotalStock: 150
 };
 
 function normalizePhoneKey(phone) {
@@ -693,7 +693,7 @@ exports.handler = async function(event) {
 
           const stats = await getBlackPromoStats();
           if (stats.remaining <= 0) {
-            return respond(400, { error: 'Promoção esgotada! Todos os 500 combos (2.000 hambúrgueres) já foram pedidos hoje.' });
+            return respond(400, { error: 'Promoção esgotada! Todos os 150 combos já foram pedidos hoje.' });
           }
           if (promoQtyInOrder > stats.remaining) {
             return respond(400, { error: `Restam apenas ${stats.remaining} combo(s) da promoção disponível(is) no momento!` });

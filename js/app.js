@@ -1475,7 +1475,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     let html = '<option value="">Selecione o seu bairro...</option>';
     active.forEach(n => {
-      html += `<option value="${n.name}" data-fee="${n.delivery_fee}">${n.name} — ${window.formatCurrency(n.delivery_fee)} (${n.delivery_time_min || 60} min)</option>`;
+      const delivMin = window.BLACK_PROMO_CONFIG?.enabled ? 120 : (n.delivery_time_min || 60);
+      html += `<option value="${n.name}" data-fee="${n.delivery_fee}">${n.name} — ${window.formatCurrency(n.delivery_fee)} (${delivMin} min)</option>`;
     });
     dom.inputNeighborhood.innerHTML = html;
 
