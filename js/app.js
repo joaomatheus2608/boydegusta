@@ -319,7 +319,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!dayConfig || !dayConfig.is_open) {
         state.isStoreOpen = false;
       } else {
-        const defaultOpen = isBlackPromoActiveForCurrentStore() ? '16:00' : (dayConfig.open_time || '18:00');
+        const defaultOpen = (isBlackPromoActiveForCurrentStore() && window.BLACK_PROMO_CONFIG?.startHour)
+          ? `${String(window.BLACK_PROMO_CONFIG.startHour).padStart(2, '0')}:${String(window.BLACK_PROMO_CONFIG.startMinute || 0).padStart(2, '0')}`
+          : (dayConfig.open_time || '18:00');
         const [openH, openM] = defaultOpen.split(':').map(Number);
         const [closeH, closeM] = (dayConfig.close_time || '23:00').split(':').map(Number);
         const openMin = openH * 60 + (openM || 0);
@@ -328,7 +330,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     }
 
-    const openLabel = isBlackPromoActiveForCurrentStore() ? '16:00' : '18:00';
+    const openLabel = (isBlackPromoActiveForCurrentStore() && window.BLACK_PROMO_CONFIG?.startHour)
+      ? `${String(window.BLACK_PROMO_CONFIG.startHour).padStart(2, '0')}:${String(window.BLACK_PROMO_CONFIG.startMinute || 0).padStart(2, '0')}`
+      : '18:00';
     if (dom.storeStatusBadge) {
       dom.storeStatusBadge.className = `store-status-pill ${state.isStoreOpen ? 'status-open' : 'status-closed'}`;
       dom.storeStatusBadge.innerHTML = `
@@ -367,7 +371,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div class="store-alert-icon"><i class="fi fi-sr-clock"></i></div>
           <div class="store-alert-text">
             <strong>Estamos fechados no momento.</strong>
-            ${escape(isBlackPromoActiveForCurrentStore() ? 'Hoje a promoção Black do Boy abre às 16:00!' : (state.settings?.closed_message || 'Nosso horário de funcionamento é das 18:00 às 23:00.'))}
+            ${escape(isBlackPromoActiveForCurrentStore() ? `Hoje a promoção Black do Boy abre às ${openLabel}!` : (state.settings?.closed_message || 'Nosso horário de funcionamento é das 18:00 às 23:00.'))}
           </div>
         `;
       } else {
@@ -448,10 +452,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         </div>
       `;
     } else if (!isLive) {
+      const startHLabel = `${String(cfg.startHour || 18).padStart(2, '0')}:${String(cfg.startMinute || 0).padStart(2, '0')}`;
       statusTopHtml = `
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:rgba(0,0,0,0.45); border:1px solid rgba(251,191,36,0.35); border-radius:12px; padding:10px 14px; margin-bottom:10px;">
           <div style="font-size:0.85rem; color:#fde68a; font-weight:700;">
-            ⏰ A promoção libera hoje às <strong>16:00</strong>! Faltam:
+            ⏰ A promoção libera hoje às <strong>${startHLabel}</strong>! Faltam:
           </div>
           <div style="font-family:'Outfit', monospace; font-size:1.35rem; font-weight:900; color:#fbbf24; letter-spacing:1.5px;">
             ${hrs}:${mins}:${secs}
@@ -475,7 +480,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               🔥 ${cfg.productName} — R$ 25,00
             </div>
             <div style="font-size:0.82rem; color:#e5e7eb; margin-top:2px;">
-              2 de Cream Cheese + 2 de Cheddar • Máx. <strong>4 combos</strong> por pessoa • Somente este combo hoje
+              2 de Cream Cheese + 2 de Cheddar • Máx. <strong>4 combos</strong> por pessoa • ${cfg.exclusiveMode ? 'Somente este combo hoje' : 'Cardápio completo aberto'}
             </div>
           </div>
         </div>
@@ -893,7 +898,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           }
 
           const optimizedImgUrl = window.optimizeImageUrl ? window.optimizeImageUrl(prod.image_url, { width: 450, quality: 75 }) : (prod.image_url || 'boylogo.jpg');
-          const btnText = isUnavailable ? 'Esgotado' : (isBlackBeforeStart ? '⏰ Libera às 16h' : '+ Adicionar');
+          const btnText = isUnavailable ? 'Esgotado' : (isBlackBeforeStart ? `⏰ Libera às ${window.BLACK_PROMO_CONFIG?.startHour || 18}h` : '+ Adicionar');
           html += `
             <div class="food-card ${isUnavailable ? 'card-unavailable' : ''}" data-product-id="${prod.id}">
               <div class="food-card-img-box">

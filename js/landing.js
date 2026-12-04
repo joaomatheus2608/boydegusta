@@ -88,7 +88,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (btnLote92) {
       const tag = btnLote92.querySelector('.store-select-tag');
       if (tag) {
-        tag.innerHTML = `<span style="color:#fbbf24; font-weight:800;">🔥 BLACK DO BOY HOJE: 4 Burguers R$ 25 (às 16h)</span>`;
+        tag.innerHTML = `<span style="color:#fbbf24; font-weight:800;">🔥 BLACK DO BOY HOJE: 4 Burguers R$ 25 (às ${window.BLACK_PROMO_CONFIG.startHour || 18}h)</span>`;
       }
     }
     if (btnVilaRica && window.BLACK_PROMO_CONFIG.closeOtherStore) {
