@@ -18,40 +18,6 @@ const APP_CONFIG = {
 // Exporta globalmente para o navegador
 window.APP_CONFIG = APP_CONFIG;
 
-// Configuração da Promoção Relâmpago (Black do Boy)
-window.BLACK_PROMO_CONFIG = {
-  enabled: true,
-  exclusiveMode: false, // false = Black + cardápio completo abertos ao mesmo tempo
-  eventDate: '2026-12-04', // Data no fuso America/Sao_Paulo (-03:00)
-  startHour: 18,
-  startMinute: 0,
-  storeId: 'lote92',
-  closeOtherStore: false,
-  categoryId: 'cat-black-promo',
-  categoryName: '🔥 Black do Boy',
-  productId: 'prod-black-boy-4-burguer',
-  productName: 'BLACK DO BOY COMBO 4 BURGUER',
-  productDescription: '🔥 Edição Especial Black do Boy! Combo com 4 hambúrgueres artesanais — sabores fixos: 2 de Cream Cheese + 2 de Cheddar. Aproveite por apenas R$ 25,00! (Máximo de 4 combos por pessoa • Estoque limitado a 150 combos).',
-  price: 25.00,
-  imageUrl: 'boylogo.jpg',
-  maxPerPerson: 4,
-  maxTotalStock: 150
-};
-
-// Retorna timestamp de abertura da promoção (18:00:00 no horário de Brasília -03:00)
-window.getBlackPromoStartTimestamp = function() {
-  const cfg = window.BLACK_PROMO_CONFIG;
-  const hh = String(cfg.startHour).padStart(2, '0');
-  const mm = String(cfg.startMinute).padStart(2, '0');
-  return new Date(`${cfg.eventDate}T${hh}:${mm}:00-03:00`).getTime();
-};
-
-window.isBlackPromoLive = function() {
-  const cfg = window.BLACK_PROMO_CONFIG;
-  if (!cfg || !cfg.enabled) return false;
-  return Date.now() >= window.getBlackPromoStartTimestamp();
-};
-
 window.DAY_NAMES = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 window.DAY_NAMES_FULL = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 

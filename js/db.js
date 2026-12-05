@@ -403,16 +403,6 @@
       };
     },
 
-    async getBlackPromoStats() {
-      try {
-        const result = await api('get-black-promo-stats', 'GET');
-        return result?.data || null;
-      } catch (e) {
-        console.warn('Erro ao buscar contador da promoção:', e);
-        return null;
-      }
-    },
-
     // ----------------------------------------
     // 1. CONFIGURAÇÕES
     // ----------------------------------------
