@@ -666,8 +666,9 @@ exports.handler = async function(event) {
     if (method === 'POST' && path === 'create-order') {
       const { items, ...orderData } = body;
 
-      // Validação da Promoção Black do Boy (horário, limite por pessoa e limite global de 500 combos)
-      if (BLACK_PROMO.enabled && (orderData.store_id || 'lote92') === BLACK_PROMO.storeId) {
+      // Validação da Promoção Black do Boy (apenas para pedidos online delivery/pickup, não trava lançamento de mesa/balcão no PDV)
+      const isPosTableOrCounter = orderData.order_type === 'mesa' || orderData.order_type === 'balcao';
+      if (!isPosTableOrCounter && BLACK_PROMO.enabled && (orderData.store_id || 'lote92') === BLACK_PROMO.storeId) {
         const promoQtyInOrder = Array.isArray(items)
           ? items.reduce((sum, item) => sum + (isBlackPromoItem(item) ? (Number(item.quantity) || 1) : 0), 0)
           : 0;

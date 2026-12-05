@@ -1669,7 +1669,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       alert(`✅ Pedido lançado com sucesso ${type === 'mesa' ? `na Mesa 0${tableNumber}` : 'no Balcão'}!`);
     } catch (err) {
       console.error('Erro ao lançar pedido PDV:', err);
-      alert('Houve um erro ao lançar o pedido. Tente novamente.');
+      alert(err.message || 'Houve um erro ao lançar o pedido. Tente novamente.');
     } finally {
       dom.btnSubmitPosOrder.disabled = false;
     }
